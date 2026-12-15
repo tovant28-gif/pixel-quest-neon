@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pixel Quest Neon — Game Petualangan Klasik 8-Bit</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    background:radial-gradient(ellipse at 50% 25%,#24104d 0%,#0a0618 55%,#050310 100%);
+    color:#e8f6ff;font-family:"Courier New",ui-monospace,monospace;
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+    min-height:100dvh;padding:10px 8px 16px;overflow-x:hidden;user-select:none;-webkit-user-select:none;
+  }
+  h1{font-size:clamp(21px,6vw,36px);letter-spacing:2px;text-align:center;color:#ffd93d;
+    text-shadow:0 0 8px rgba(255,217,61,.9),0 0 26px rgba(255,140,0,.5),3px 3px 0 #ff2e88;margin-bottom:1px}
+  .sub{color:#4dd8ff;font-size:clamp(10px,2.8vw,13px);letter-spacing:4px;text-shadow:0 0 10px rgba(77,216,255,.85);margin-bottom:8px;text-align:center}
+  .frame{position:relative;width:min(96vw,480px);aspect-ratio:4/5;border:3px solid #39ff9c;border-radius:14px;
+    box-shadow:0 0 18px rgba(57,255,156,.5),0 0 46px rgba(255,46,136,.28);background:#0a0618;line-height:0}
+  canvas{display:block;width:100%;height:100%;border-radius:11px;touch-action:none;image-rendering:pixelated}
+  .scan{position:absolute;inset:0;border-radius:11px;pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px)}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:11px;background:rgba(6,4,26,.78);border-radius:11px;text-align:center;padding:18px;line-height:1.4;z-index:3}
+  .overlay.hidden{display:none}
+  .overlay h2{font-size:clamp(24px,7vw,38px);letter-spacing:2px;color:#ffd93d;text-shadow:0 0 12px rgba(255,217,61,.9),3px 3px 0 #ff2e88}
+  .overlay p{font-size:clamp(13px,3.6vw,16px);color:#d6f2ff;max-width:360px}
+  .overlay .kecil{font-size:clamp(11px,3vw,13px);color:#9fd8ff}
+  .btn{font-family:inherit;font-weight:bold;letter-spacing:2px;cursor:pointer;background:#39ff9c;color:#04240f;border:0;
+    border-radius:10px;padding:13px 30px;font-size:clamp(16px,4.4vw,20px);
+    box-shadow:0 0 16px rgba(57,255,156,.75),0 5px 0 #159a55;transition:transform .06s}
+  .btn:active{transform:translateY(3px);box-shadow:0 0 16px rgba(57,255,156,.75),0 2px 0 #159a55}
+  .controls{width:min(96vw,480px);display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px}
+  .dpad{display:grid;grid-template-columns:52px 52px 52px;grid-template-rows:52px 52px 52px;gap:4px}
+  .dpad button,.sword,.small{font-family:inherit;font-weight:bold;cursor:pointer;color:#e8f6ff;
+    background:rgba(26,16,64,.92);border:2px solid #4dd8ff;border-radius:12px;
+    box-shadow:0 0 10px rgba(77,216,255,.45),0 4px 0 #155e7a;touch-action:none}
+  .dpad button{font-size:22px}
+  .dpad button:active,.dpad button.aktif{background:#4dd8ff;color:#04263a;transform:translateY(2px)}
+  #btnUp{grid-column:2;grid-row:1}#btnLeft{grid-column:1;grid-row:2}
+  #btnRight{grid-column:3;grid-row:2}#btnDown{grid-column:2;grid-row:3}
+  .dpad .tengah{grid-column:2;grid-row:2;display:flex;align-items:center;justify-content:center;color:#ffd93d;font-size:18px}
+  .kanan{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .sword{width:104px;height:104px;border-radius:50%;font-size:17px;line-height:1.25;color:#2a0a1e;
+    background:radial-gradient(circle at 35% 30%,#ffe98a,#ffd93d 55%,#ff9f1c);border:3px solid #ff2e88;
+    box-shadow:0 0 18px rgba(255,217,61,.8),0 6px 0 #b25b00}
+  .sword:active{transform:translateY(3px);box-shadow:0 0 18px rgba(255,217,61,.8),0 2px 0 #b25b00}
+  .row{display:flex;gap:9px;margin-top:12px;flex-wrap:wrap;justify-content:center}
+  .small{padding:9px 16px;font-size:14px;border-radius:9px}
+  .small:active{transform:translateY(2px)}
+  .hint{margin-top:10px;font-size:12px;color:#8fb8d8;text-align:center;line-height:1.6;max-width:480px}
+  @media (min-width:700px){ .controls{opacity:.92} }
+</style>
+</head>
+<body>
+<h1>⚔️ PIXEL QUEST NEON</h1>
+<div class="sub">PETUALANGAN KLASIK 8-BIT</div>
+
+<div class="frame">
+  <canvas id="game" width="480" height="600" aria-label="Game Pixel Quest Neon"></canvas>
+  <div class="scan"></div>
+  <div class="overlay" id="overlay">
+    <h2 id="ovTitle">PIXEL QUEST<br>NEON</h2>
+    <p id="ovText">Ksatria kecilmu masuk hutan neon! Ayunkan pedang, kalahkan monster, dan kumpulkan permata di setiap gelombang.</p>
+    <button class="btn" id="btnStart">▶ MULAI MAIN</button>
+    <p class="kecil" id="ovHint">HP: D-pad + tombol PEDANG<br>Komputer: Panah/WASD + Spasi/J &nbsp;•&nbsp; P = jeda</p>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="dpad" aria-label="Tombol arah">
+    <button id="btnUp" aria-label="Atas">▲</button>
+    <button id="btnLeft" aria-label="Kiri">◀</button>
+    <div class="tengah">✦</div>
+    <button id="btnRight" aria-label="Kanan">▶</button>
+    <button id="btnDown" aria-label="Bawah">▼</button>
+  </div>
+  <div class="kanan">
+    <button class="sword" id="btnSword" aria-label="Ayun pedang">⚔️<br>PEDANG</button>
+  </div>
+</div>
+
+<div class="row">
+  <button class="small" id="btnPause">⏸ Jeda</button>
+  <button class="small" id="btnMute">🔊 Suara: Nyala</button>
+  <button class="small" id="btnRestart">↻ Ulang</button>
+</div>
+<p class="hint">Kalahkan semua monster untuk naik gelombang. Permata = +25 poin. Monster kadang menjatuhkan hati ❤️.<br>Skor tertinggi tersimpan otomatis di browser kamu.</p>
+
+<script>
+"use strict";
+const cvs = document.getElementById("game");
+const ctx = cvs.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+const W = 480, H = 600, HUD = 56, TILE = 32, COLS = 15, ROWS = 15, MAPY = HUD;
+const overlay = document.getElementById("overlay");
+const ovTitle = document.getElementById("ovTitle");
+const ovText = document.getElementById("ovText");
+const ovHint = document.getElementById("ovHint");
+const btnStart = document.getElementById("btnStart");
+const btnPause = document.getElementById("btnPause");
+const btnMute = document.getElementById("btnMute");
+
+let state = "menu"; // menu | main | jeda | selesai | gelombang
+let score = 0, wave = 1, gemsGot = 0, kills = 0;
+let high = 0;
+try { high = parseInt(localStorage.getItem("pixel-quest-neon-high") || "0", 10) || 0; } catch (e) { high = 0; }
+let muted = false, audioCtx = null;
+let solids = [], gems = [], monsters = [], particles = [], floaters = [], drops = [];
+let toSpawn = 0, spawnTimer = 0, waveTimer = 0, shake = 0, timeMs = 0;
+let msg = "", msgUntil = 0;
+const keys = {};
+const touchDir = { x: 0, y: 0 };
+const player = { x: 240, y: MAPY + 240, r: 12, hp: 5, maxHp: 5, face: "bawah", fx: 0, fy: 1,
+  swing: 0, swingId: 0, cool: 0, invuln: 0, walk: 0, moving: false };
+let monsterSeq = 1;
+
+/* ---------- audio retro ---------- */
+function audio() {
+  if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; } }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function beep(freq, dur, type, vol, slideTo, delay) {
+  if (muted) return;
+  const ac = audio(); if (!ac) return;
+  const t = ac.currentTime + (delay || 0);
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || "square"; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+  g.gain.setValueAtTime(vol || 0.05, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const sfx = {
+  swing() { beep(900, 0.12, "square", 0.035, 220); },
+  hit() { beep(220, 0.1, "square", 0.06, 90); beep(1400, 0.06, "square", 0.03, 700, 0.02); },
+  die() { beep(520, 0.28, "square", 0.055, 60); },
+  gem() { beep(990, 0.09, "square", 0.045); beep(1320, 0.12, "square", 0.045, null, 0.07); beep(1760, 0.16, "square", 0.04, null, 0.14); },
+  hurt() { beep(180, 0.22, "sawtooth", 0.07, 70); },
+  heart() { beep(660, 0.1, "triangle", 0.06); beep(880, 0.16, "triangle", 0.06, null, 0.09); },
+  wave() { [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.16, "square", 0.05, null, i * 0.11)); },
+  over() { [392, 330, 262, 196].forEach((f, i) => beep(f, 0.3, "square", 0.055, null, i * 0.22)); },
+  start() { [523, 784, 1047].forEach((f, i) => beep(f, 0.13, "square", 0.05, null, i * 0.09)); }
+};
+
+/* ---------- pixel art orisinal (digambar kode) ---------- */
+function drawSprite(map, pal, cx, cy, px, flip) {
+  const h = map.length, w = map[0].length;
+  const x0 = Math.round(cx - (w * px) / 2), y0 = Math.round(cy - (h * px) / 2);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = pal[map[y][flip ? w - 1 - x : x]];
+    if (!c) continue;
+    ctx.fillStyle = c;
+    ctx.fillRect(x0 + x * px, y0 + y * px, px, px);
+  }
+}
+const KNIGHT = [
+  "....rrrr....",
+  "...rrrrrr...",
+  "..ssssssss..",
+  "..seessees..",
+  "..ssssssss..",
+  "...ffffff...",
+  "..bbbbbbbb..",
+  ".bbbbggbbbb.",
+  ".bbbbbbbbbb.",
+  "..bbbbbbbb..",
+  "...dd..dd...",
+  "..ddd..ddd.."
+];
+const KNIGHT_PAL = { r: "#ff2e88", s: "#cfd8ff", e: "#141433", f: "#ffcf9e", b: "#2e6bff", g: "#ffd93d", d: "#3a2a6b" };
+const SLIME = [
+  "...gggggg...",
+  ".gggggggggg.",
+  "gggggggggggg",
+  "ggwwggggwwgg",
+  "ggwwggggwwgg",
+  "gggggggggggg",
+  "ggggkkkkgggg",
+  ".gggggggggg.",
+  "..gg.gg.gg.."
+];
+const BAT = [
+  "pp........pp",
+  "ppp..pp..ppp",
+  "pppppppppppp",
+  ".ppprrrpp pp".replace(" ", "p"),
+  "..pppppppp..",
+  "...pwwwwp...",
+  "....pppp...."
+];
+const BRUTE = [
+  ".oo......oo.",
+  ".oooooooooo.",
+  "ooowwoowwooo",
+  "oooooooooooo",
+  "ooookkkkoooo",
+  ".oooooooooo.",
+  "oooooooooooo",
+  "oo.oooooo.oo",
+  "oo.oooooo.oo",
+  "...oo..oo..."
+];
+const MON_PAL = {
+  slime: { g: "#39ff9c", w: "#ffffff", k: "#0a3d22" },
+  bat:   { p: "#b45cff", r: "#ff2e55", w: "#ffffff" },
+  brute: { o: "#ff7a1a", w: "#ffffff", k: "#4d1a00" }
+};
+const GEM = [
+  "...cc...",
+  "..cwwc..",
+  ".cwwwwc.",
+  "cccccccc",
+  ".cccccc.",
+  "..cccc..",
+  "...cc..."
+];
+const HEART = [
+  ".rr..rr.",
+  "rwrrrrrr",
+  "rrrrrrrr",
+  ".rrrrrr.",
+  "..rrrr..",
+  "...rr..."
+];
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+function tileCenter(c, r) { return { x: c * TILE + TILE / 2, y: MAPY + r * TILE + TILE / 2 }; }
+function isSolidAt(x, y, r) {
+  if (x - r < 4 || x + r > W - 4 || y - r < MAPY + 4 || y + r > MAPY + ROWS * TILE - 4) return true;
+  for (const s of solids) {
+    const sx = s.c * TILE + 4, sy = MAPY + s.r * TILE + 6, sw = TILE - 8, sh = TILE - 10;
+    const nx = Math.max(sx, Math.min(x, sx + sw)), ny = Math.max(sy, Math.min(y, sy + sh));
+    if ((x - nx) * (x - nx) + (y - ny) * (y - ny) < r * r) return true;
+  }
+  return false;
+}
+function moveEntity(e, dx, dy) {
+  if (!isSolidAt(e.x + dx, e.y, e.r)) e.x += dx;
+  if (!isSolidAt(e.x, e.y + dy, e.r)) e.y += dy;
+}
+function freeSpot(minPlayerDist) {
+  for (let i = 0; i < 80; i++) {
+    const c = 1 + Math.floor(Math.random() * (COLS - 2));
+    const r = 1 + Math.floor(Math.random() * (ROWS - 2));
+    if (solids.some(s => s.c === c && s.r === r)) continue;
+    const p = tileCenter(c, r);
+    if (Math.hypot(p.x - player.x, p.y - player.y) < (minPlayerDist || 0)) continue;
+    return p;
+  }
+  return tileCenter(1, 1);
+}
+
+function buildMap() {
+  solids = [];
+  const used = new Set();
+  const nTrees = 12 + Math.min(8, wave), nRocks = 7 + Math.min(6, wave);
+  function place(type, count) {
+    let placed = 0, guard = 0;
+    while (placed < count && guard++ < 300) {
+      const c = Math.floor(Math.random() * COLS), r = Math.floor(Math.random() * ROWS);
+      const key = c + "," + r;
+      if (used.has(key)) continue;
+      if (Math.abs(c - 7) <= 1 && Math.abs(r - 7) <= 1) continue; // area lahir aman
+      used.add(key); solids.push({ c, r, type, seed: Math.random() * 10 }); placed++;
+    }
+  }
+  place("pohon", nTrees); place("batu", nRocks);
+}
+function spawnGem() { const p = freeSpot(70); gems.push({ x: p.x, y: p.y, t: Math.random() * 6 }); }
+function spawnMonster() {
+  const roll = Math.random();
+  let type = "slime";
+  if (wave >= 2 && roll < 0.3) type = "bat";
+  if (wave >= 3 && roll >= 0.3 && roll < 0.3 + Math.min(0.3, 0.1 + wave * 0.02)) type = "brute";
+  const p = freeSpot(190);
+  const base = { slime: { hp: 1, sp: 0.62, r: 13, score: 50 }, bat: { hp: 1, sp: 1.05, r: 12, score: 80 }, brute: { hp: 3, sp: 0.5, r: 16, score: 150 } }[type];
+  monsters.push({ id: monsterSeq++, type, x: p.x, y: p.y, r: base.r, hp: base.hp, maxHp: base.hp,
+    sp: base.sp + Math.min(0.45, wave * 0.035), score: base.score, t: Math.random() * 6,
+    hitBySwing: -1, flash: 0, kx: 0, ky: 0, wanderA: Math.random() * Math.PI * 2, wanderT: 0 });
+}
+function startWave() {
+  buildMap();
+  gems = []; drops = []; particles = []; floaters = []; monsters = [];
+  for (let i = 0; i < 4; i++) spawnGem();
+  toSpawn = 3 + wave * 2;
+  spawnTimer = 0;
+  msg = "GELOMBANG " + wave; msgUntil = timeMs + 1800;
+}
+function resetGame() {
+  score = 0; wave = 1; gemsGot = 0; kills = 0;
+  player.x = 240; player.y = MAPY + 240; player.hp = player.maxHp;
+  player.face = "bawah"; player.fx = 0; player.fy = 1;
+  player.swing = 0; player.cool = 0; player.invuln = 0;
+  startWave();
+}
+function showOverlay(title, text, btn, hint) {
+  ovTitle.innerHTML = title; ovText.textContent = text; btnStart.textContent = btn;
+  if (hint) ovHint.innerHTML = hint;
+  overlay.classList.remove("hidden");
+}
+function startGame() {
+  audio(); sfx.start();
+  resetGame();
+  state = "main";
+  overlay.classList.add("hidden");
+  btnPause.textContent = "⏸ Jeda";
+}
+function gameOver() {
+  state = "selesai"; sfx.over(); shake = 10;
+  if (score > high) { high = score; try { localStorage.setItem("pixel-quest-neon-high", String(high)); } catch (e) {} }
+  showOverlay("GAME OVER",
+    "Ksatriamu tumbang di gelombang " + wave + ". Skor: " + score + " • Monster dikalahkan: " + kills + " • Permata: " + gemsGot + ". Skor tertinggi: " + high + ".",
+    "↻ MAIN LAGI", "Tekan Enter atau tombol di atas untuk mencoba lagi.");
+}
+function togglePause() {
+  if (state === "main") {
+    state = "jeda"; btnPause.textContent = "▶ Lanjut";
+    showOverlay("JEDA", "Istirahat dulu, Ksatria. Gelombang " + wave + " • Skor " + score + ".", "▶ LANJUT", "Tekan P untuk lanjut bermain.");
+  } else if (state === "jeda") {
+    state = "main"; btnPause.textContent = "⏸ Jeda"; overlay.classList.add("hidden");
+  }
+}
+function burst(x, y, color, n) {
+  for (let i = 0; i < (n || 12); i++) {
+    const a = Math.random() * Math.PI * 2, sp = rand(0.6, 2.6);
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.6, life: rand(18, 38), color, s: rand(2, 5) });
+  }
+}
+function floater(x, y, text, color) { floaters.push({ x, y, text, color: color || "#ffd93d", life: 55 }); }
+
+function trySwing() {
+  if (state !== "main" || player.cool > 0) return;
+  player.swing = 11; player.cool = 20; player.swingId++;
+  sfx.swing();
+}
+function hurtPlayer(fromX, fromY) {
+  if (player.invuln > 0 || state !== "main") return;
+  player.hp--; player.invuln = 70; shake = 7; sfx.hurt();
+  const a = Math.atan2(player.y - fromY, player.x - fromX);
+  moveEntity(player, Math.cos(a) * 26, Math.sin(a) * 26);
+  burst(player.x, player.y, "#ff2e55", 14);
+  floater(player.x, player.y - 26, "-1 ❤️", "#ff7a9c");
+  if (player.hp <= 0) gameOver();
+}
+
+function update(dt) {
+  timeMs += dt * 16.7;
+  if (shake > 0) shake = Math.max(0, shake - dt * 0.7);
+  particles = particles.filter(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.06 * dt; p.life -= dt; return p.life > 0; });
+  floaters = floaters.filter(f => { f.y -= 0.55 * dt; f.life -= dt; return f.life > 0; });
+  if (state !== "main") return;
+
+  // --- gerak pemain ---
+  let dx = touchDir.x, dy = touchDir.y;
+  if (keys.ArrowLeft || keys.KeyA) dx -= 1;
+  if (keys.ArrowRight || keys.KeyD) dx += 1;
+  if (keys.ArrowUp || keys.KeyW) dy -= 1;
+  if (keys.ArrowDown || keys.KeyS) dy += 1;
+  const len = Math.hypot(dx, dy);
+  player.moving = len > 0;
+  if (len > 0) {
+    dx /= len; dy /= len;
+    if (Math.abs(dx) > Math.abs(dy)) { player.face = dx > 0 ? "kanan" : "kiri"; player.fx = Math.sign(dx); player.fy = 0; }
+    else { player.face = dy > 0 ? "bawah" : "atas"; player.fx = 0; player.fy = Math.sign(dy); }
+    moveEntity(player, dx * 2.7 * dt, dy * 2.7 * dt);
+    player.walk += dt * 0.35;
+  }
+  if (player.cool > 0) player.cool -= dt;
+  if (player.invuln > 0) player.invuln -= dt;
+  if (player.swing > 0) player.swing -= dt;
+
+  // --- spawn monster bertahap ---
+  const maxAlive = Math.min(8, 3 + wave);
+  if (toSpawn > 0 && monsters.length < maxAlive) {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) { spawnMonster(); toSpawn--; spawnTimer = 45; }
+  }
+
+  // --- monster ---
+  for (const m of monsters) {
+    m.t += dt * 0.12;
+    if (m.flash > 0) m.flash -= dt;
+    const ddx = player.x - m.x, ddy = player.y - m.y;
+    const dist = Math.hypot(ddx, ddy) || 1;
+    let vx, vy;
+    if (dist < 300) { vx = (ddx / dist) * m.sp; vy = (ddy / dist) * m.sp; }
+    else {
+      m.wanderT -= dt;
+      if (m.wanderT <= 0) { m.wanderA = Math.random() * Math.PI * 2; m.wanderT = rand(50, 130); }
+      vx = Math.cos(m.wanderA) * m.sp * 0.55; vy = Math.sin(m.wanderA) * m.sp * 0.55;
+    }
+    if (m.type === "bat") { const wob = Math.sin(m.t * 3.2) * 0.7; vx += -vy * wob; vy += vx * wob * 0.4; }
+    moveEntity(m, (vx + m.kx) * dt, (vy + m.ky) * dt);
+    m.kx *= Math.pow(0.82, dt); m.ky *= Math.pow(0.82, dt);
+
+    // kena pedang?
+    if (player.swing > 0 && m.hitBySwing !== player.swingId) {
+      const angTo = Math.atan2(m.y - player.y, m.x - player.x);
+      const angFace = Math.atan2(player.fy, player.fx);
+      let diff = Math.abs(angTo - angFace);
+      if (diff > Math.PI) diff = Math.PI * 2 - diff;
+      if (dist < 58 + m.r && diff < 1.25) {
+        m.hitBySwing = player.swingId;
+        m.hp--; m.flash = 7;
+        m.kx = Math.cos(angTo) * 4.2; m.ky = Math.sin(angTo) * 4.2;
+        burst(m.x, m.y, "#ffffff", 8);
+        if (m.hp <= 0) {
+          m.dead = true; kills++; score += m.score; sfx.die();
+          burst(m.x, m.y, m.type === "slime" ? "#39ff9c" : m.type === "bat" ? "#b45cff" : "#ff7a1a", 20);
+          floater(m.x, m.y - 18, "+" + m.score, "#ffd93d");
+          if (Math.random() < 0.2) drops.push({ x: m.x, y: m.y, t: 0 });
+          if (Math.random() < 0.3) spawnGem();
+        } else { sfx.hit(); floater(m.x, m.y - 20, "KENA!", "#ffffff"); }
+      }
+    }
+    // menyentuh pemain?
+    if (!m.dead && dist < m.r + player.r - 2) hurtPlayer(m.x, m.y);
+  }
+  monsters = monsters.filter(m => !m.dead);
+
+  // --- permata & hati ---
+  gems = gems.filter(g => {
+    g.t += dt * 0.1;
+    if (Math.hypot(g.x - player.x, g.y - player.y) < 24) {
+      gemsGot++; score += 25; sfx.gem();
+      burst(g.x, g.y, "#4dd8ff", 12); floater(g.x, g.y - 16, "+25 💎", "#4dd8ff");
+      spawnGem();
+      return false;
+    }
+    return true;
+  });
+  drops = drops.filter(d => {
+    d.t += dt * 0.1;
+    if (Math.hypot(d.x - player.x, d.y - player.y) < 25) {
+      if (player.hp < player.maxHp) { player.hp++; floater(d.x, d.y - 16, "+1 ❤️", "#ff7a9c"); }
+      else { score += 30; floater(d.x, d.y - 16, "+30", "#ff7a9c"); }
+      sfx.heart(); burst(d.x, d.y, "#ff2e55", 12);
+      return false;
+    }
+    return d.t < 60; // hati hilang setelah ~10 detik
+  });
+
+  // --- gelombang selesai? ---
+  if (toSpawn === 0 && monsters.length === 0 && state === "main") {
+    const bonus = 50 * wave;
+    score += bonus; sfx.wave();
+    wave++;
+    if (player.hp < player.maxHp) player.hp++;
+    startWave();
+    msg = "GELOMBANG " + wave + "  (bonus +" + bonus + ")";
+    msgUntil = timeMs + 2200;
+    floater(player.x, player.y - 34, "BONUS +" + bonus, "#39ff9c");
+  }
+  if (score > high) high = score;
+}
+
+/* ---------- gambar ---------- */
+function drawTree(x, y, seed) {
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(x + 5, y + 25, 22, 5);
+  ctx.fillStyle = "#7a4a21"; ctx.fillRect(x + 13, y + 18, 6, 12);
+  ctx.fillStyle = "#0e7a3d"; ctx.fillRect(x + 3, y + 8, 26, 14);
+  ctx.fillStyle = "#17b45c"; ctx.fillRect(x + 6, y + 3, 20, 12); ctx.fillRect(x + 10, y, 12, 6);
+  ctx.fillStyle = "#39ff9c";
+  ctx.fillRect(x + 8 + (seed % 5), y + 6, 4, 4); ctx.fillRect(x + 19, y + 11 + (seed % 4), 4, 4);
+  ctx.fillStyle = "#ff2e88"; ctx.fillRect(x + 13, y + 13, 3, 3);
+}
+function drawRock(x, y) {
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(x + 4, y + 25, 24, 5);
+  ctx.fillStyle = "#5a6480"; ctx.fillRect(x + 5, y + 13, 22, 14); ctx.fillRect(x + 9, y + 7, 14, 8);
+  ctx.fillStyle = "#93a4c4"; ctx.fillRect(x + 9, y + 9, 10, 5); ctx.fillRect(x + 7, y + 15, 6, 4);
+  ctx.fillStyle = "#39415c"; ctx.fillRect(x + 19, y + 18, 6, 7);
+}
+function draw() {
+  ctx.save();
+  ctx.fillStyle = "#0a0618"; ctx.fillRect(0, 0, W, H);
+  if (shake > 0) ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
+
+  // rumput papan catur neon
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    ctx.fillStyle = (c + r) % 2 === 0 ? "#123d2a" : "#0e3323";
+    ctx.fillRect(c * TILE, MAPY + r * TILE, TILE, TILE);
+    const hsh = (c * 37 + r * 91) % 13;
+    if (hsh === 0) { ctx.fillStyle = "#ff7ac0"; ctx.fillRect(c * TILE + 8, MAPY + r * TILE + 10, 4, 4); ctx.fillStyle = "#ffd93d"; ctx.fillRect(c * TILE + 9, MAPY + r * TILE + 11, 2, 2); }
+    else if (hsh === 5) { ctx.fillStyle = "#1d6b45"; ctx.fillRect(c * TILE + 20, MAPY + r * TILE + 18, 3, 7); ctx.fillRect(c * TILE + 24, MAPY + r * TILE + 15, 3, 10); }
+  }
+  // bingkai peta
+  ctx.strokeStyle = "#39ff9c"; ctx.lineWidth = 3;
+  ctx.strokeRect(1.5, MAPY + 1.5, W - 3, ROWS * TILE - 3);
+
+  for (const s of solids) {
+    if (s.type === "pohon") drawTree(s.c * TILE, MAPY + s.r * TILE, s.seed);
+    else drawRock(s.c * TILE, MAPY + s.r * TILE);
+  }
+  for (const g of gems) {
+    const bob = Math.sin(g.t * 2.4) * 3;
+    ctx.fillStyle = "rgba(77,216,255,.25)";
+    ctx.beginPath(); ctx.arc(g.x, g.y + bob, 15, 0, Math.PI * 2); ctx.fill();
+    drawSprite(GEM, { c: "#22c8ff", w: "#e6fbff" }, g.x, g.y + bob, 3, false);
+  }
+  for (const d of drops) {
+    const bob = Math.sin(d.t * 3) * 3;
+    drawSprite(HEART, { r: "#ff2e55", w: "#ffd6de" }, d.x, d.y + bob, 3, false);
+  }
+
+  // monster (urut y biar terasa kedalaman)
+  const sorted = [...monsters].sort((a, b) => a.y - b.y);
+  for (const m of sorted) {
+    const bob = m.type === "bat" ? Math.sin(m.t * 4) * 4 - 4 : Math.abs(Math.sin(m.t * 3)) * -3;
+    ctx.fillStyle = "rgba(0,0,0,.4)";
+    ctx.beginPath(); ctx.ellipse(m.x, m.y + 13, m.r, 5, 0, 0, Math.PI * 2); ctx.fill();
+    const map = m.type === "slime" ? SLIME : m.type === "bat" ? BAT : BRUTE;
+    const pal = Object.assign({}, MON_PAL[m.type]);
+    if (m.flash > 0) for (const k in pal) pal[k] = "#ffffff";
+    drawSprite(map, pal, m.x, m.y + bob, m.type === "brute" ? 3.4 : 3, player.x < m.x);
+    if (m.maxHp > 1) {
+      ctx.fillStyle = "#141433"; ctx.fillRect(m.x - 16, m.y - 30 + bob, 32, 6);
+      ctx.fillStyle = "#ff2e55"; ctx.fillRect(m.x - 15, m.y - 29 + bob, 30 * (m.hp / m.maxHp), 4);
+    }
+  }
+
+  // pemain
+  const blink = player.invuln > 0 && Math.floor(timeMs / 90) % 2 === 0;
+  if (!blink) {
+    const bob = player.moving ? Math.abs(Math.sin(player.walk * 2.4)) * -3 : Math.sin(timeMs / 420) * 1.2;
+    ctx.fillStyle = "rgba(0,0,0,.45)";
+    ctx.beginPath(); ctx.ellipse(player.x, player.y + 16, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
+    // pedang
+    const baseAng = Math.atan2(player.fy, player.fx);
+    let swAng = baseAng + 0.9; // posisi siap
+    if (player.swing > 0) {
+      const p = 1 - player.swing / 11;
+      swAng = baseAng - 1.5 + p * 3.0;
+      ctx.strokeStyle = "rgba(160,240,255,.55)"; ctx.lineWidth = 9; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(player.x, player.y, 40, baseAng - 1.5, swAng); ctx.stroke();
+    }
+    const hx = player.x + Math.cos(baseAng + 0.7) * 12, hy = player.y + 4 + Math.sin(baseAng + 0.7) * 8;
+    ctx.strokeStyle = "#eaf6ff"; ctx.lineWidth = 5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(hx, hy);
+    ctx.lineTo(hx + Math.cos(swAng) * 30, hy + Math.sin(swAng) * 30); ctx.stroke();
+    ctx.strokeStyle = "#ffd93d"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(hx - Math.cos(swAng) * 5, hy - Math.sin(swAng) * 5); ctx.lineTo(hx, hy); ctx.stroke();
+    drawSprite(KNIGHT, KNIGHT_PAL, player.x, player.y + bob, 3.1, player.face === "kiri");
+  }
+
+  for (const p of particles) { ctx.globalAlpha = Math.min(1, p.life / 22); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "center"; ctx.font = "bold 15px 'Courier New',monospace";
+  for (const f of floaters) {
+    ctx.globalAlpha = Math.min(1, f.life / 30);
+    ctx.fillStyle = "#0a0618"; ctx.fillText(f.text, f.x + 2, f.y + 2);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+
+  // pesan gelombang
+  if (timeMs < msgUntil && state === "main") {
+    ctx.font = "bold 27px 'Courier New',monospace";
+    ctx.fillStyle = "#0a0618"; ctx.fillText(msg, W / 2 + 3, MAPY + 128 + 3);
+    ctx.fillStyle = "#ffd93d"; ctx.fillText(msg, W / 2, MAPY + 128);
+  }
+  ctx.restore();
+
+  // HUD atas
+  ctx.fillStyle = "#150a33"; ctx.fillRect(0, 0, W, HUD);
+  ctx.strokeStyle = "#ff2e88"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, HUD - 1); ctx.lineTo(W, HUD - 1); ctx.stroke();
+  ctx.textAlign = "left"; ctx.font = "bold 11px 'Courier New',monospace"; ctx.fillStyle = "#8fd8ff";
+  ctx.fillText("SKOR", 14, 18); ctx.fillText("TERTINGGI", 118, 18); ctx.fillText("GELOMBANG", 248, 18); ctx.fillText("MONSTER", 368, 18);
+  ctx.font = "bold 21px 'Courier New',monospace";
+  ctx.fillStyle = "#39ff9c"; ctx.fillText(String(score), 14, 44);
+  ctx.fillStyle = "#ffd93d"; ctx.fillText(String(high), 118, 44);
+  ctx.fillStyle = "#4dd8ff"; ctx.fillText(String(wave), 248, 44);
+  ctx.fillStyle = "#ff7ac0"; ctx.fillText(String(monsters.length + toSpawn), 368, 44);
+
+  // strip bawah: hati + permata
+  const by = MAPY + ROWS * TILE;
+  ctx.fillStyle = "#150a33"; ctx.fillRect(0, by, W, H - by);
+  ctx.strokeStyle = "#ff2e88"; ctx.beginPath(); ctx.moveTo(0, by + 1); ctx.lineTo(W, by + 1); ctx.stroke();
+  for (let i = 0; i < player.maxHp; i++) {
+    const on = i < player.hp;
+    drawSprite(HEART, on ? { r: "#ff2e55", w: "#ffd6de" } : { r: "#3a2a4d", w: "#3a2a4d" }, 30 + i * 34, by + 32, 3, false);
+  }
+  drawSprite(GEM, { c: "#22c8ff", w: "#e6fbff" }, 232, by + 32, 3, false);
+  ctx.textAlign = "left"; ctx.font = "bold 20px 'Courier New',monospace"; ctx.fillStyle = "#4dd8ff";
+  ctx.fillText("× " + gemsGot, 250, by + 40);
+  ctx.font = "bold 13px 'Courier New',monospace"; ctx.fillStyle = "#9fd8ff"; ctx.textAlign = "right";
+  ctx.fillText(state === "jeda" ? "JEDA" : "⚔️ Spasi/J = pedang", W - 14, by + 38);
+}
+
+let last = performance.now();
+function loop(now) {
+  let dt = (now - last) / 16.7; last = now;
+  if (dt > 3) dt = 3; if (dt < 0) dt = 0;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+resetGame(); // latar menu: peta + ksatria + permata sudah tampil
+requestAnimationFrame(loop);
+
+/* ---------- input ---------- */
+window.addEventListener("keydown", e => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys[e.code] = true;
+  audio();
+  if (e.code === "Space" || e.code === "KeyJ" || e.code === "KeyZ") trySwing();
+  if (e.code === "KeyP" || e.code === "Escape") togglePause();
+  if (e.code === "Enter") {
+    if (state === "menu" || state === "selesai") startGame();
+    else if (state === "jeda") togglePause();
+  }
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+function bindDir(id, x, y) {
+  const el = document.getElementById(id);
+  const on = e => { e.preventDefault(); audio(); touchDir.x = x; touchDir.y = y; el.classList.add("aktif"); };
+  const off = e => { e.preventDefault(); if (touchDir.x === x && touchDir.y === y) { touchDir.x = 0; touchDir.y = 0; } el.classList.remove("aktif"); };
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("pointercancel", off);
+  el.addEventListener("contextmenu", e => e.preventDefault());
+}
+bindDir("btnUp", 0, -1); bindDir("btnDown", 0, 1); bindDir("btnLeft", -1, 0); bindDir("btnRight", 1, 0);
+document.getElementById("btnSword").addEventListener("pointerdown", e => { e.preventDefault(); audio(); trySwing(); });
+document.getElementById("btnSword").addEventListener("contextmenu", e => e.preventDefault());
+
+// geser di layar game juga bisa menggerakkan ksatria
+let swipeStart = null;
+cvs.addEventListener("pointerdown", e => { swipeStart = { x: e.clientX, y: e.clientY }; audio(); });
+cvs.addEventListener("pointermove", e => {
+  if (!swipeStart || state !== "main") return;
+  const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
+  if (Math.hypot(dx, dy) < 18) return;
+  if (Math.abs(dx) > Math.abs(dy)) { touchDir.x = Math.sign(dx); touchDir.y = 0; }
+  else { touchDir.x = 0; touchDir.y = Math.sign(dy); }
+});
+const swipeEnd = () => { swipeStart = null; touchDir.x = 0; touchDir.y = 0; };
+cvs.addEventListener("pointerup", swipeEnd);
+cvs.addEventListener("pointercancel", swipeEnd);
+
+btnStart.addEventListener("click", () => { if (state === "jeda") togglePause(); else startGame(); });
+btnPause.addEventListener("click", () => { audio(); togglePause(); });
+document.getElementById("btnRestart").addEventListener("click", () => startGame());
+btnMute.addEventListener("click", () => {
+  muted = !muted;
+  btnMute.textContent = muted ? "🔇 Suara: Mati" : "🔊 Suara: Nyala";
+  if (!muted) { audio(); sfx.gem(); }
+});
+</script>
+</body>
+</html>
